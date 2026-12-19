@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>條碼盤點系統</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #16a34a;
+      --red: #dc2626;
+      --amber: #d97706;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 14px 14px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 2px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .status-dot {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .status-dot.ok { background: #dcfce7; color: #166534; }
+    .status-dot.err { background: #fee2e2; color: #991b1b; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: #eff6ff;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+
+    #reader {
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #000;
+      min-height: 36px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    button:active { opacity: 0.85; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      flex: 1;
+    }
+
+    .btn-primary:hover { background: var(--primary-dark); }
+
+    .btn-success {
+      background: var(--green);
+      color: #fff;
+      flex: 1;
+      font-size: 1.05rem;
+      padding: 13px 16px;
+    }
+
+    .btn-outline {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-chip {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      font-size: 0.84rem;
+      flex: 1;
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: var(--red);
+      font-size: 0.82rem;
+      padding: 6px 10px;
+    }
+
+    .barcode-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      outline: none;
+      background: #fff;
+    }
+
+    input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    /* 當前商品資訊與數量填寫區 */
+    .product-preview {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .product-preview.found {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+
+    .product-preview.new {
+      background: #fffbeb;
+      border-color: #fde68a;
+    }
+
+    .product-name {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .product-meta {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .qty-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .qty-input-wrap label {
+      font-weight: 700;
+      white-space: nowrap;
+      font-size: 0.95rem;
+    }
+
+    #qtyInput {
+      font-size: 1.35rem;
+      font-weight: 700;
+      text-align: center;
+      padding: 10px;
+    }
+
+    .mode-row {
+      display: flex;
+      gap: 14px;
+      margin-top: 10px;
+      align-items: center;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .mode-row label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .result-box {
+      padding: 11px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      background: #f1f5f9;
+      border-left: 4px solid var(--muted);
+    }
+
+    .result-box.success { background: #f0fdf4; border-left-color: var(--green); }
+    .result-box.new-item { background: #fffbeb; border-left-color: var(--amber); }
+    .result-box.error { background: #fef2f2; border-left-color: var(--red); }
+    .result-title { font-weight: 700; margin-bottom: 2px; }
+
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .table-header h2 { margin: 0; font-size: 1rem; }
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th, td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+      background: #f8fafc;
+    }
+
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .diff-neg { color: var(--red); font-weight: 700; }
+    .diff-pos { color: var(--green); font-weight: 700; }
+    .diff-zero { color: var(--muted); }
+    .barcode-sub { font-size: 0.75rem; color: var(--muted); font-family: monospace; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>條碼盤點系統</h1>
+      <span id="apiStatus" class="status-dot">連線中...</span>
+    </div>
+
+    <!-- 步驟一：掃描或輸入條碼 -->
+    <div class="card">
+      <div class="step-badge">步驟 1：掃描貨品條碼</div>
+      <div id="reader"></div>
+      <div class="btn-row">
+        <button id="btnStartCam" class="btn-primary" onclick="startScanner()">開啟鏡頭掃描</button>
+        <button id="btnStopCam" class="btn-outline" onclick="stopScanner()" disabled>關閉鏡頭</button>
+      </div>
+      <div class="barcode-row">
+        <input type="text" id="barcodeInput" placeholder="條碼（可用外接掃碼槍或手動輸入）" inputmode="text" />
+        <button class="btn-outline" onclick="lookupBarcode()">查詢</button>
+      </div>
+    </div>
+
+    <!-- 步驟二：確認商品並填入盤點數量 -->
+    <div class="card">
+      <div class="step-badge">步驟 2：填入實際數量並送出</div>
+
+      <div id="productPreview" class="product-preview">
+        <div id="previewName" class="product-name">尚未掃描條碼</div>
+        <div id="previewMeta" class="product-meta">掃描條碼後會自動帶出帳面數量與目前盤點數</div>
+      </div>
+
+      <div class="qty-input-wrap">
+        <label for="qtyInput">盤點數量：</label>
+        <input type="number" id="qtyInput" value="1" min="0" step="1" inputmode="numeric" />
+      </div>
+
+      <div class="btn-row" style="margin-top:0;margin-bottom:10px;">
+        <button type="button" class="btn-chip" onclick="adjustQty(1)">+1</button>
+        <button type="button" class="btn-chip" onclick="adjustQty(5)">+5</button>
+        <button type="button" class="btn-chip" onclick="adjustQty(10)">+10</button>
+        <button type="button" class="btn-chip" id="btnMatchBook" onclick="setMatchBook()" disabled>同帳面</button>
+      </div>
+
+      <div class="mode-row">
+        <span>寫入方式：</span>
+        <label><input type="radio" name="scanMode" value="set" checked /> 覆寫數量（直接取代 B 欄）</label>
+        <label><input type="radio" name="scanMode" value="add" /> 累加（加上原本 B 欄）</label>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnSubmit" class="btn-success" onclick="submitScan()">確認送出寫入</button>
+      </div>
+    </div>
+
+    <!-- 最新操作結果 -->
+    <div id="resultBox" class="result-box">
+      <div class="result-title">操作提示</div>
+      <div>掃描條碼後，系統會先帶出商品並把游標停在數量框，填好數字再按「確認送出寫入」。</div>
+    </div>
+
+    <!-- 試算表即時清單 -->
+    <div class="card">
+      <div class="table-header">
+        <h2>盤點明細</h2>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-outline" style="padding:6px 10px;font-size:0.82rem;" onclick="loadList(true)">重新整理</button>
+          <button class="btn-danger" onclick="resetCount()">清空 B 欄</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>品名 / 條碼</th>
+              <th class="num">帳面(A)</th>
+              <th class="num">盤點(B)</th>
+              <th class="num">差額(C)</th>
+            </tr>
+          </thead>
+          <tbody id="itemTableBody">
+            <tr><td colspan="4" style="text-align:center;color:#64748b;">載入中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbw8WFSP6d4Ps70DlCkH6kYF51YLkH-Di2ijPtErdZh3JkpOXyNQzLJ0tpo1jLOW8fA/exec";
+
+    let cachedItems = [];
+    let currentBookQty = null;
+    let html5QrCode = null;
+    let isScanning = false;
+    let isSubmitting = false;
+    let lastScannedCode = "";
+    let lastScannedTime = 0;
+
+    window.addEventListener("DOMContentLoaded", () => {
+      checkHealth();
+      loadList(false);
+
+      // 在條碼框按 Enter（或外接掃碼槍掃入）時，先查詢商品並跳到數量框
+      document.getElementById("barcodeInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          lookupBarcode();
+        }
+      });
+
+      // 在數量框按 Enter 時，直接送出寫入
+      document.getElementById("qtyInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitScan();
+        }
+      });
+    });
+
+    async function callApi(payload) {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      return JSON.parse(text);
+    }
+
+    async function checkHealth() {
+      const badge = document.getElementById("apiStatus");
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        if (data.ok) {
+          badge.textContent = "已連線";
+          badge.className = "status-dot ok";
+        } else {
+          throw new Error(data.error || "API 異常");
+        }
+      } catch (err) {
+        badge.textContent = "連線失敗";
+        badge.className = "status-dot err";
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.09);
+      } catch (_) {}
+    }
+
+    async function startScanner() {
+      if (isScanning) return;
+      try {
+        html5QrCode = new Html5Qrcode("reader");
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 240, height: 140 } },
+          onScanSuccess,
+          () => {}
+        );
+        isScanning = true;
+        document.getElementById("btnStartCam").disabled = true;
+        document.getElementById("btnStopCam").disabled = false;
+        setResult("", "鏡頭掃描中", "對準商品條碼後，系統會自動帶出商品並讓您輸入數量。");
+      } catch (err) {
+        setResult("error", "無法開啟鏡頭", "請用獨立 HTTPS 網址開啟（勿用內嵌框）並允許相機權限：" + escapeHtml(err.message || err));
+      }
+    }
+
+    async function stopScanner() {
+      if (!html5QrCode || !isScanning) return;
+      try {
+        await html5QrCode.stop();
+        html5QrCode.clear();
+      } catch (_) {}
+      isScanning = false;
+      document.getElementById("btnStartCam").disabled = false;
+      document.getElementById("btnStopCam").disabled = true;
+    }
+
+    function onScanSuccess(decodedText) {
+      const code = String(decodedText || "").trim();
+      const now = Date.now();
+      if (!code || (code === lastScannedCode && now - lastScannedTime < 2000)) {
+        return;
+      }
+      lastScannedCode = code;
+      lastScannedTime = now;
+      document.getElementById("barcodeInput").value = code;
+      beep();
+      lookupBarcode();
+    }
+
+    // 查詢條碼並把游標移到數量框
+    function lookupBarcode() {
+      const code = document.getElementById("barcodeInput").value.trim();
+      if (!code) {
+        setResult("error", "請輸入條碼", "條碼欄位目前是空白的。");
+        return;
+      }
+
+      const found = cachedItems.find(item => String(item.barcode).trim() === code);
+      const preview = document.getElementById("productPreview");
+      const nameEl = document.getElementById("previewName");
+      const metaEl = document.getElementById("previewMeta");
+      const qtyInput = document.getElementById("qtyInput");
+      const btnMatch = document.getElementById("btnMatchBook");
+
+      if (found) {
+        currentBookQty = found.bookQty;
+        preview.className = "product-preview found";
+        nameEl.textContent = found.name || "已建檔商品";
+        metaEl.innerHTML = `條碼：<code>${escapeHtml(code)}</code> ｜ 帳面(A)：<b>${found.bookQty}</b> ｜ 已盤點(B)：<b>${found.countedQty}</b>`;
+        btnMatch.disabled = false;
+        // 若已有盤點數則帶入該數方便修改，否則帶入 1
+        qtyInput.value = found.countedQty > 0 ? found.countedQty : 1;
+      } else {
+        currentBookQty = null;
+        preview.className = "product-preview new";
+        nameEl.textContent = "未建檔新商品";
+        metaEl.innerHTML = `條碼：<code>${escapeHtml(code)}</code>（送出後將自動新增至試算表最後一列）`;
+        btnMatch.disabled = true;
+        qtyInput.value = 1;
+      }
+
+      // 自動跳到數量輸入框並全選數字，方便直接輸入
+      qtyInput.focus();
+      qtyInput.select();
+    }
+
+    function adjustQty(delta) {
+      const qtyInput = document.getElementById("qtyInput");
+      const cur = Number(qtyInput.value) || 0;
+      qtyInput.value = Math.max(0, cur + delta);
+    }
+
+    function setMatchBook() {
+      if (currentBookQty !== null) {
+        document.getElementById("qtyInput").value = currentBookQty;
+      }
+    }
+
+    function getSelectedMode() {
+      const checked = document.querySelector('input[name="scanMode"]:checked');
+      return checked ? checked.value : "set";
+    }
+
+    function setResult(type, title, detail) {
+      const box = document.getElementById("resultBox");
+      box.className = "result-box" + (type ? " " + type : "");
+      box.innerHTML = `<div class="result-title">${escapeHtml(title)}</div><div>${detail}</div>`;
+    }
+
+    async function submitScan() {
+      if (isSubmitting) return;
+      const barcode = document.getElementById("barcodeInput").value.trim();
+      if (!barcode) {
+        setResult("error", "條碼空白", "請先掃描或輸入條碼。");
+        return;
+      }
+
+      const qtyVal = Number(document.getElementById("qtyInput").value);
+      if (isNaN(qtyVal) || qtyVal < 0) {
+        setResult("error", "數量錯誤", "請輸入正確的盤點數量（0 或正整數）。");
+        return;
+      }
+
+      isSubmitting = true;
+      const btn = document.getElementById("btnSubmit");
+      btn.disabled = true;
+      const mode = getSelectedMode();
+
+      setResult("", "寫入試算表中...", `條碼：<b>${escapeHtml(barcode)}</b>，數量：<b>${qtyVal}</b>`);
+
+      try {
+        const data = await callApi({
+          action: "scan",
+          barcode,
+          qty: qtyVal,
+          mode
+        });
+
+        if (!data.ok) {
+          throw new Error(data.error || "寫入失敗");
+        }
+
+        const item = data.item;
+        const diffText = item.diff > 0 ? `+${item.diff}` : `${item.diff}`;
+        const label = data.isNew ? "已自動新增並寫入盤點" : "盤點數量已更新";
+        const boxType = data.isNew ? "new-item" : "success";
+
+        setResult(
+          boxType,
+          label,
+          `<b>${escapeHtml(item.name || "未建檔商品")}</b>（<code>${escapeHtml(item.barcode)}</code>）<br>` +
+          `帳面(A)：<b>${item.bookQty}</b> ｜ 盤點(B)：<b>${item.countedQty}</b> ｜ 差額(C)：<b>${diffText}</b>`
+        );
+
+        await loadList(false);
+
+        // 清空條碼框準備掃下一件，若使用外接掃碼槍可直接繼續掃下一筆
+        document.getElementById("barcodeInput").value = "";
+        lastScannedCode = "";
+        if (!isScanning) {
+          document.getElementById("barcodeInput").focus();
+        }
+      } catch (err) {
+        setResult("error", "送出失敗", escapeHtml(err.message || err));
+      } finally {
+        isSubmitting = false;
+        btn.disabled = false;
+      }
+    }
+
+    async function loadList(showToast) {
+      const tbody = document.getElementById("itemTableBody");
+      try {
+        const data = await callApi({ action: "list" });
+        if (!data.ok) throw new Error(data.error || "讀取失敗");
+
+        cachedItems = data.items || [];
+        if (cachedItems.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#64748b;">目前沒有資料</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = cachedItems.map((item) => {
+          const diff = Number(item.diff) || 0;
+          const diffClass = diff < 0 ? "diff-neg" : diff > 0 ? "diff-pos" : "diff-zero";
+          const diffStr = diff > 0 ? `+${diff}` : `${diff}`;
+          return `
+            <tr onclick="selectFromTable('${escapeHtml(item.barcode)}')" style="cursor:pointer;">
+              <td>
+                <div>${escapeHtml(item.name || "未建檔商品")}</div>
+                <div class="barcode-sub">${escapeHtml(item.barcode || "-")}</div>
+              </td>
+              <td class="num">${item.bookQty}</td>
+              <td class="num">${item.countedQty}</td>
+              <td class="num ${diffClass}">${diffStr}</td>
+            </tr>
+          `;
+        }).join("");
+
+        if (showToast) {
+          setResult("", "清單已更新", `共讀取 ${cachedItems.length} 筆商品資料。`);
+        }
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#dc2626;">載入失敗：${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    // 點擊下方明細列也能直接帶入上方修改數量
+    function selectFromTable(barcode) {
+      if (!barcode) return;
+      document.getElementById("barcodeInput").value = barcode;
+      lookupBarcode();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function resetCount() {
+      if (!confirm("確定要清空試算表 B 欄的所有盤點數量嗎？\n（A 欄帳面數量與 C 欄公式會保留）")) {
+        return;
+      }
+      try {
+        const data = await callApi({ action: "reset" });
+        if (!data.ok) throw new Error(data.error || "清空失敗");
+        setResult("success", "已清空盤點數量", "B 欄已全部清除，可以重新開始盤點。");
+        await loadList(false);
+      } catch (err) {
+        setResult("error", "清空失敗", escapeHtml(err.message || err));
+      }
+    }
+  </script>
+</body>
+</html>
