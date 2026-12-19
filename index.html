@@ -460,8 +460,12 @@
       try {
         html5QrCode = new Html5Qrcode("reader");
         await html5QrCode.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 240, height: 140 } },
+         { facingMode: "environment" },
+          {
+            fps: 15,
+            qrbox: { width: 280, height: 120 },
+            experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+          },
           onScanSuccess,
           () => {}
         );
